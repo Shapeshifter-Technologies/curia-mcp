@@ -1,0 +1,17 @@
+{
+  "name": "curia",
+  "owner": {
+    "name": "Shapeshifter Technologies"
+  },
+  "metadata": {
+    "description": "Curia's MCP server and pre-action hooks for Claude Code"
+  },
+  "plugins": [
+    {
+      "name": "curia",
+      "source": "./plugins/claude-code",
+      "description": "Curia's MCP server and the hooks that gate mapped tool calls through Curia",
+      "version": "0.1.0"
+    }
+  ]
+}
