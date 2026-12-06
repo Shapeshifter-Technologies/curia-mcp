@@ -14,10 +14,10 @@ import sys
 from .client import LOGIN
 
 EPILOG = f"""commands:
-  {LOGIN} --server URL [--state-dir DIR]   link this install to your Curia user
+  {LOGIN} --server URL [--state-dir DIR] link this install to your Curia user
   curia-mcp hook claude|codex [--state-dir DIR]  the PreToolUse/PostToolUse hook (event JSON on stdin)
-  curia-mcp hook check [--state-dir DIR]       validate hook-map.toml
-  curia-mcp [--state-dir DIR]                  serve Curia's MCP tools over stdio (the default)
+  curia-mcp hook check [--state-dir DIR]         validate hook-map.toml
+  curia-mcp [--state-dir DIR]                    serve Curia's MCP tools over stdio (the default)
 """
 
 

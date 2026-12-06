@@ -77,15 +77,15 @@ def _write(directory: Path, entries: dict[str, dict]) -> None:
         raise
 
 
-def _update(directory: Path, tool_use_id: str, decision_id: str | None) -> str | None:
-    """Set (``decision_id``) or remove (None) the entry of ``tool_use_id`` and drop expired entries; returns the
-    removed entry's decision ID."""
+def _update(directory: Path, tool_use_id: str | None, decision_id: str | None) -> str | None:
+    """Drop expired entries and set (``decision_id``) or remove (None) the entry of ``tool_use_id``, if given; returns
+    the removed entry's decision ID."""
     path = directory / FILENAME
     with _locked(directory):
         raw = _load(path)
         entries = _unexpired(raw)
-        removed = entries.pop(tool_use_id, None)
-        if decision_id is not None:
+        removed = entries.pop(tool_use_id, None) if tool_use_id is not None else None
+        if tool_use_id is not None and decision_id is not None:
             entries[tool_use_id] = {"decision_record_id": decision_id, "created_at": now().isoformat()}
         if entries != raw:
             _write(directory, entries)
@@ -106,4 +106,4 @@ def take(directory: Path, tool_use_id: str) -> str | None:
 def prune(directory: Path) -> None:
     """Drop expired entries (a run that remembers and takes nothing)."""
     if (directory / FILENAME).exists():
-        _update(directory, "", None)
+        _update(directory, None, None)

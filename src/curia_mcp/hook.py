@@ -3,7 +3,8 @@
 For a PreToolUse call the hook decides an agent-neutral ``Outcome``: no decision, or deny with a reason, plus the
 decision ID to remember and, in Recommend mode, a context line. The order: Curia's own MCP tools pass silently; then
 the mapping (an invalid ``hook-map.toml`` denies); an unmapped call passes without contacting Curia; a mapped call runs
-under a matching approved decision if there is one, else it is checked against the registry and evaluated by Curia. Curia never approves a call: the best a call gets is no decision.
+under a matching approved decision if there is one, else it is checked against the registry and evaluated by Curia.
+Curia never approves a call: the best a call gets is no decision.
 """
 
 from __future__ import annotations
@@ -11,8 +12,10 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypeVar
 
 from . import governance, hookmap, pending
 from .client import CuriaError, ServerClient, state_dir
@@ -20,6 +23,7 @@ from .client import CuriaError, ServerClient, state_dir
 OWN_TOOL_PREFIXES = ("mcp__curia__", "mcp__plugin_curia_curia__")
 REQUEST_TIMEOUT = 15.0  # seconds per Curia request of the hook (spec §2.3)
 REUSE_LISTING = "/decision/continuations?limit=100"
+T = TypeVar("T")
 
 
 @dataclass(frozen=True)
@@ -178,14 +182,24 @@ def read_event(text: str) -> dict:
     return event
 
 
+def _pending_safely(update: Callable[..., T], *args: object) -> T | None:
+    """Run a ``pending`` update; a file error is one stderr line (the call's decision stands, only its execution
+    goes unrecorded)."""
+    try:
+        return update(*args)
+    except OSError as exc:
+        print(f"curia-mcp hook: could not update {pending.FILENAME}: {exc}", file=sys.stderr)
+        return None
+
+
 def record_execution(directory: Path, event: dict) -> None:
     """PostToolUse: record a gated call that ran as executed on its remembered decision (D14, D32). Sends only the
     tool's name and call ID, never its input or output. A failure is one stderr line and never blocks the agent."""
     tool_use_id = event.get("tool_use_id")
     if not isinstance(tool_use_id, str):
-        pending.prune(directory)
+        _pending_safely(pending.prune, directory)
         return
-    decision_id = pending.take(directory, tool_use_id)
+    decision_id = _pending_safely(pending.take, directory, tool_use_id)
     if decision_id is None:
         return
     details = {"tool_name": event["tool_name"], "tool_use_id": tool_use_id}
@@ -200,13 +214,10 @@ def before_tool(agent: str, directory: Path, event: dict) -> str | None:
     """PreToolUse: decide, remember the decision of a call that will run, and return the agent's answer."""
     outcome = decide(event, directory)
     tool_use_id = event.get("tool_use_id")
-    try:
-        if outcome.deny is None and outcome.decision_id is not None and isinstance(tool_use_id, str):
-            pending.remember(directory, tool_use_id, outcome.decision_id)
-        else:
-            pending.prune(directory)
-    except OSError as exc:  # the call's decision stands; only its execution will not be recorded
-        print(f"curia-mcp hook: could not update {pending.FILENAME}: {exc}", file=sys.stderr)
+    if outcome.deny is None and outcome.decision_id is not None and isinstance(tool_use_id, str):
+        _pending_safely(pending.remember, directory, tool_use_id, outcome.decision_id)
+    else:
+        _pending_safely(pending.prune, directory)
     return render(agent, outcome)
 
 
@@ -219,10 +230,7 @@ def run_agent(agent: str, directory: Path, text: str) -> int:
         return 1
     name = event.get("hook_event_name", "PreToolUse")
     if name == "PostToolUse":
-        try:
-            record_execution(directory, event)
-        except OSError as exc:
-            print(f"curia-mcp hook: could not update {pending.FILENAME}: {exc}", file=sys.stderr)
+        record_execution(directory, event)
     elif name == "PreToolUse":
         answer = before_tool(agent, directory, event)
         if answer is not None:
