@@ -9,6 +9,8 @@ checked against the registry and evaluated by Curia. Curia never approves a call
 from __future__ import annotations
 
 import argparse
+import json
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -115,16 +117,65 @@ def decide(event: dict, directory: Path) -> Outcome:
         return Outcome(deny=f"Curia blocked this call: {exc}.")
 
 
+def render(agent: str, outcome: Outcome) -> str | None:
+    """The agent's native PreToolUse answer, or None for no decision (nothing on stdout).
+
+    Both agents read ``hookSpecificOutput.permissionDecision`` (V1; Codex's own schema has the same nesting). The hook
+    never answers ``allow`` or ``ask``. The Recommend line goes to Claude Code as ``additionalContext``; Codex accepts
+    that field but did not pass it to the model in V7, so Codex gets no Recommend context.
+    """
+    if outcome.deny is not None:
+        decision = {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": outcome.deny,
+        }
+        return json.dumps({"hookSpecificOutput": decision})
+    if outcome.context is not None and agent == "claude":
+        return json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": outcome.context}})
+    return None
+
+
+def read_event(text: str) -> dict:
+    """The hook's JSON input; raises ValueError when it is not an object with a string ``tool_name``."""
+    event = json.loads(text)
+    if not isinstance(event, dict) or not isinstance(event.get("tool_name"), str):
+        raise ValueError("the hook input has no tool_name")
+    return event
+
+
+def run_agent(agent: str, directory: Path, text: str) -> int:
+    """One hook run: read the event, decide, and write the agent's answer. Exit 1 means the hook itself failed."""
+    try:
+        event = read_event(text)
+    except ValueError as exc:
+        print(f"curia-mcp hook {agent}: invalid input: {exc}", file=sys.stderr)
+        return 1
+    if event.get("hook_event_name", "PreToolUse") != "PreToolUse":
+        return 0
+    answer = render(agent, decide(event, directory))
+    if answer is not None:
+        print(answer)
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="curia-mcp hook", description="Curia's pre-action hooks")
-    ap.add_argument("command", choices=("check",), help="check: validate hook-map.toml")
+    ap.add_argument(
+        "command",
+        choices=("claude", "codex", "check"),
+        help="claude/codex: answer one hook event read from stdin; check: validate hook-map.toml",
+    )
     ap.add_argument("--state-dir", help="the state directory (default CURIA_MCP_STATE_DIR or ~/.curia/mcp)")
     return ap
 
 
 def main(argv: list[str]) -> int:
     args = _parser().parse_args(argv)
-    status, lines = hookmap.check(state_dir(args.state_dir))
+    directory = state_dir(args.state_dir)
+    if args.command != "check":
+        return run_agent(args.command, directory, sys.stdin.read())
+    status, lines = hookmap.check(directory)
     for line in lines:
         print(line)
     return status
