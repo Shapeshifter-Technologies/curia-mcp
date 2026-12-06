@@ -1,11 +1,118 @@
-"""``curia-mcp hook claude|codex|check``: Curia's pre-action hooks. Standard library only (spec D22)."""
+"""``curia-mcp hook claude|codex|check``: Curia's pre-action hooks. Standard library only (spec D22).
+
+For a PreToolUse call the hook decides an agent-neutral ``Outcome``: no decision, or deny with a reason, plus the
+decision ID to remember and, in Recommend mode, a context line. The order: Curia's own MCP tools pass silently; then
+the mapping (an invalid ``hook-map.toml`` denies); an unmapped call passes without contacting Curia; a mapped call is
+checked against the registry and evaluated by Curia. Curia never approves a call: the best a call gets is no decision.
+"""
 
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
+from pathlib import Path
 
-from . import hookmap
-from .client import state_dir
+from . import governance, hookmap
+from .client import CuriaError, ServerClient, state_dir
+
+OWN_TOOL_PREFIXES = ("mcp__curia__", "mcp__plugin_curia_curia__")
+REQUEST_TIMEOUT = 15.0  # seconds per Curia request of the hook (spec §2.3)
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """``deny`` is the reason when the call is denied; otherwise the call gets no decision. ``decision_id`` is the
+    Curia decision a call that runs is executed under; ``context`` is the Recommend line for the model."""
+
+    deny: str | None = None
+    decision_id: str | None = None
+    context: str | None = None
+
+
+def as_dict(value: object) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def is_own_tool(tool_name: str) -> bool:
+    return tool_name.startswith(OWN_TOOL_PREFIXES)
+
+
+def unavailable_reason(exc: CuriaError) -> str:
+    """Why a mapped call is denied when Curia cannot evaluate it (D29, §10 item 17)."""
+    if exc.reason in ("not_linked", "signed_out"):
+        return f"Curia blocked this call: {exc}."
+    if exc.reason == "unreachable":
+        return f"Curia blocked this call: Curia is unreachable ({exc})."
+    if exc.status is not None and exc.status >= 500:
+        return f"Curia blocked this call: Curia server error (HTTP {exc.status})."
+    return f"Curia blocked this call: Curia refused the request (HTTP {exc.status})."
+
+
+def _mapping_reason(answer: dict, mapped: hookmap.Mapped) -> str:
+    where = f'(hook-map.toml rule "{mapped.rule.name}")'
+    if "requested_purpose" in answer:
+        what = f'purpose "{answer["requested_purpose"]}" is not registered for action "{mapped.action}"'
+    else:
+        what = f'action "{answer.get("requested_action", mapped.action)}" is not registered in Curia'
+    return f"Curia: MAPPING_REQUIRED: {what} {where}; no decision was created."
+
+
+def review_reason(decision_id: str | None) -> str:
+    return (
+        f"Curia requires review (decision {decision_id}). Ask a reviewer to approve it in the Curia console, then "
+        "retry the same call; or call the Curia tool wait_for_action_approval with this ID."
+    )
+
+
+def verdict_outcome(answer: dict, mapped: hookmap.Mapped) -> Outcome:
+    """The outcome of Curia's evaluation answer (the decision table, spec §2.3)."""
+    if answer.get("status") == "MAPPING_REQUIRED":
+        return Outcome(deny=_mapping_reason(answer, mapped))
+    decision_id = governance.decision_id_of(answer)
+    if governance.is_shadow(answer):
+        return Outcome(decision_id=decision_id)
+    assessment = as_dict(answer.get("verdict"))
+    verdict, reason = assessment.get("verdict"), assessment.get("reason")
+    if str(answer.get("operating_mode") or "").upper() == "RECOMMEND":
+        line = f"Curia (Recommend): {verdict} for decision {decision_id}: {reason}"
+        return Outcome(decision_id=decision_id, context=line)
+    if verdict == "ALLOW":
+        return Outcome(decision_id=decision_id)
+    if verdict == "REVIEW_REQUIRED":
+        return Outcome(deny=review_reason(decision_id))
+    if verdict in ("BLOCK", "MISSING_INFORMATION"):
+        return Outcome(deny=f"Curia: {verdict} (decision {decision_id}): {reason}")
+    return Outcome(deny=f"Curia blocked this call: unexpected answer (verdict {verdict!r}, decision {decision_id}).")
+
+
+def gate(client: ServerClient, mapped: hookmap.Mapped) -> Outcome:
+    """Evaluate a mapped call: the local registry check, then ``POST /decision/evaluate`` (no actor)."""
+    answer = governance.evaluate(client.call, mapped.action, mapped.target, mapped.purpose, mapped.parameters)
+    return verdict_outcome(answer, mapped)
+
+
+def decide(event: dict, directory: Path) -> Outcome:
+    """The PreToolUse outcome of one tool call."""
+    tool_name = event["tool_name"]
+    tool_input = as_dict(event.get("tool_input"))
+    if is_own_tool(tool_name):
+        return Outcome()
+    hook_map = hookmap.load(directory)
+    if hook_map.errors:
+        return Outcome(deny=f"Curia: {hook_map.path} is invalid: {hook_map.errors[0]} (run curia-mcp hook check).")
+    rule = hookmap.first_match(hook_map, tool_name, tool_input, event.get("cwd"))
+    if rule is None:
+        return Outcome()
+    try:
+        mapped = hookmap.apply(rule, tool_input)
+    except hookmap.TemplateError as exc:
+        return Outcome(deny=f"Curia: hook-map.toml {exc}.")
+    try:
+        return gate(ServerClient.from_config(directory, REQUEST_TIMEOUT), mapped)
+    except CuriaError as exc:
+        return Outcome(deny=unavailable_reason(exc))
+    except ValueError as exc:  # an unusable server URL in config.json
+        return Outcome(deny=f"Curia blocked this call: {exc}.")
 
 
 def _parser() -> argparse.ArgumentParser:
