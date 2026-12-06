@@ -1,0 +1,19 @@
+# Python and tool outputs (normal project locations; AGENTS.md, "Artifacts")
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+coverage.json
+htmlcov/
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/

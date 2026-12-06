@@ -1,0 +1,9 @@
+// Pyright type checking (make static-analysis) against the project .venv: the package, its tests and the tooling.
+{
+  "include": ["src", "tests", "tools"],
+  "exclude": ["**/__pycache__", "**/.venv"],
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.11",
+  "typeCheckingMode": "standard"
+}
