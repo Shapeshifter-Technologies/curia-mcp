@@ -18,7 +18,8 @@ from the Codex plugin or from the manual `~/.codex/hooks.json` entries in `examp
 ## How to get to it (user POV)
 
 - Claude Code: install the plugin (`docs/claude-code.md`), then use Claude Code normally.
-- Codex: install the plugin or add the manual hooks (`docs/codex.md`), review them in `/hooks`, then use Codex.
+- Codex: add the manual hooks and MCP registration (`docs/codex.md`, the main path) or install the plugin (pending
+  V2), review the hooks in `/hooks`, then use Codex.
 
 ## Driving it with claude -p and codex exec
 

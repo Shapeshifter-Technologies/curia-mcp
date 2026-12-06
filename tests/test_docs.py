@@ -1,4 +1,4 @@
-"""AH13: the Claude Code guide's structure and content (its commands are run by the verification skill and AH16)."""
+"""AH13 and AH14: the guides' structure and content (their commands are run by the verification skill and AH16)."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ PARTS = sections(GUIDE)
 
 
 def code_lines(section: str) -> list[str]:
-    blocks = re.findall(r"```(?:bash|text)?\n(.*?)```", section, flags=re.DOTALL)
+    blocks = re.findall(r"```[a-z]*\n(.*?)```", section, flags=re.DOTALL)
     return [line.strip() for block in blocks for line in block.splitlines()]
 
 
@@ -136,3 +136,142 @@ def test_uninstall_gives_the_commands_and_what_each_removes() -> None:
 
 def test_guide_names_no_private_paths() -> None:
     assert "Curia-TLD" not in GUIDE and "/Users/ijonas" not in GUIDE
+
+
+# --- AH14: the Codex guide -----------------------------------------------------------------------------------------
+
+CODEX_GUIDE = (ROOT / "docs" / "codex.md").read_text()
+CODEX_PARTS = sections(CODEX_GUIDE)
+# Spec section 2.3's decision table, Codex column (D12, D29).
+CODEX_VERDICTS = {
+    "Unmapped call, or Curia's own MCP tool": "no output, exit 0",
+    "Shadow (any verdict)": "no output",
+    "Protect, `ALLOW`": "no output",
+    "Protect, `REVIEW_REQUIRED`": '`permissionDecision: "deny"`, same reason',
+    "Protect, `BLOCK` or `MISSING_INFORMATION`": "deny, Curia's reason",
+    "Approval reuse finds `REEVALUATE_REQUIRED`": "same",
+    "`MAPPING_REQUIRED` (local or server)": "same",
+    "Curia unreachable, not linked or signed out, or a 5xx, on a mapped call": "deny, naming the cause",
+    "`hook-map.toml` unreadable or invalid (any call but Curia's own tools)": "same",
+    "A matched rule's template names a field the call lacks": "same",
+    "Recommend mode (any verdict)": "same",
+    "The hook itself crashes or times out": "the call runs (Codex fails open on hook errors)",
+}
+TOOLS = [
+    "ask_curia",
+    "list_governed_actions",
+    "get_action_context",
+    "check_action",
+    "list_action_continuations",
+    "authorize_execution",
+    "wait_for_action_approval",
+    "record_execution",
+    "record_outcome",
+]
+
+
+def table_rows(text: str) -> dict[str, str]:
+    rows = re.findall(r"^\s*\| (.+?) \| (.+?) \|$", text, flags=re.MULTILINE)
+    return {left: right for left, right in rows if not set(left) <= {"-"}}
+
+
+def test_codex_sections_in_order() -> None:
+    assert list(CODEX_PARTS) == SECTIONS
+
+
+def test_codex_guide_marks_the_manual_path_main_and_the_plugin_pending_v2() -> None:
+    intro = CODEX_GUIDE.split("\n## ")[0]
+    assert "main path" in intro and "pending V2" in intro
+    assert "### Manual setup (main path)" in CODEX_PARTS["Install"]
+    assert "### Plugin (pending V2)" in CODEX_PARTS["Install"]
+
+
+def test_codex_prerequisites_name_only_uv_and_the_hooks_switch() -> None:
+    text = CODEX_PARTS["Prerequisites"]
+    assert "[uv](https://docs.astral.sh/uv/getting-started/installation/) is the only requirement" in text
+    assert "`[features] hooks = false`" in text
+
+
+def test_codex_install_gives_plugin_trust_review_and_login_commands() -> None:
+    text = CODEX_PARTS["Install"]
+    lines = code_lines(text)
+    for command in (
+        "codex plugin marketplace add Shapeshifter-Technologies/curia-mcp",
+        "codex plugin add curia@curia",
+        "uvx curia-mcp login --server https://<your-curia-host>/client --state-dir ~/.curia/<name>",
+        "uvx curia-mcp login --server https://curia-test.arrowmarkets.net/client --state-dir ~/.curia/mcp-shaper-test",
+    ):
+        assert command in lines
+    assert "`/hooks`" in text and "trust" in text
+
+
+def test_codex_manual_section_gives_the_example_hooks_and_the_mcp_registration() -> None:
+    text = CODEX_PARTS["Install"]
+    (hooks,) = re.findall(r"```json\n(.*?)```", text, flags=re.DOTALL)
+    assert hooks == (ROOT / "examples" / "codex-hooks.json").read_text()
+    assert "codex mcp add curia -- uvx curia-mcp@0.1.0 --state-dir ~/.curia/mcp-shaper-test" in code_lines(text)
+
+
+def test_codex_tool_table_lists_the_nine_tools_without_404_notes() -> None:
+    table = table_rows(CODEX_PARTS["What the hook does and does not do"])
+    table.pop("Tool")
+    assert [name.strip("`") for name in table] == TOOLS
+    assert all(purpose and "404" not in purpose for purpose in table.values())
+
+
+def test_codex_link_verify_and_mapping_match_the_claude_guide() -> None:
+    assert "session_kind: client" in CODEX_PARTS["Link and verify"] and '"/auth/me"' in CODEX_PARTS["Link and verify"]
+    text = CODEX_PARTS["The mapping file"]
+    flat = " ".join(text.split())
+    assert "Curia's registry knows business actions" in flat and "may move into Curia" in flat
+    assert "first matching rule wins" in flat and "Run this after every edit" in flat
+    (example,) = re.findall(r"```toml\n(.*?)```", text, flags=re.DOTALL)
+    assert example == (ROOT / "examples" / "hook-map.toml").read_text()
+
+
+def test_codex_verdicts_reproduce_the_codex_column_and_its_differences() -> None:
+    table = table_rows(CODEX_PARTS["Verdicts"])
+    text = " ".join(CODEX_PARTS["Verdicts"].split())
+    table.pop("Situation")
+    assert table == CODEX_VERDICTS
+    assert 'Codex has no "ask"' in text
+    assert "denied when Curia is unreachable or the install is not linked or signed out" in text
+    assert "When the hook itself crashes or times out, Codex runs the call unchecked" in text
+    assert "`[features] hooks = false`" in text and "disables all hooks" in text
+    assert "Codex does not pass the hook's context text to the model" in text  # D28, V7
+    assert "Unmapped calls run with no Curia record" in text
+
+
+def test_codex_troubleshooting_covers_each_failure() -> None:
+    text = " ".join(CODEX_PARTS["Troubleshooting"].split())
+    for words in (
+        "not linked",
+        "signed out",
+        "`MAPPING_REQUIRED`",
+        "Curia is unreachable",
+        "Every mapped call is denied",
+        "Every call except Curia's own tools is denied",
+        "curia-mcp hook check",
+        "The hook cannot start",
+        "runs every call unchecked",
+    ):
+        assert words in text
+
+
+def test_codex_uninstall_covers_both_paths() -> None:
+    text = CODEX_PARTS["Uninstall"]
+    lines = code_lines(text)
+    for command in (
+        "codex mcp remove curia",
+        "codex plugin remove curia@curia",
+        "codex plugin marketplace remove curia",
+        "rm -rf ~/.curia/mcp-shaper-test",
+    ):
+        assert command in lines
+        assert f"- `{command}` removes" in text or command.startswith("rm ")
+    assert "delete the two Curia entries from `~/.codex/hooks.json`" in text
+    assert "unlink the install" in text
+
+
+def test_codex_guide_names_no_private_paths() -> None:
+    assert "Curia-TLD" not in CODEX_GUIDE and "/Users/ijonas" not in CODEX_GUIDE and "CONNECT_CODEX" not in CODEX_GUIDE

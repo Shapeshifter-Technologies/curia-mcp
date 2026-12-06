@@ -48,4 +48,6 @@ Each feature file has an H1 and a one-paragraph description, then exactly four H
   the user's go-ahead, a linked state directory and the server change deployed.
 - The Codex plugin through `codex plugin add` (V2) and the Codex desktop app: pending the user's interactive `/hooks`
   trust review.
-- The guides' commands that need a published package or a real Curia (AH13, AH14): checked in AH16.
+- The guides' commands that need a published package, a real Curia, or changes to the user's agent configuration
+  (`codex mcp add`/`remove`, editing `~/.codex/hooks.json`) (AH13, AH14): checked in AH16. The guides' `hook check`
+  and `/auth/me` commands are the `check-example` and `login-check` steps here.
