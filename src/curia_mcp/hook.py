@@ -2,8 +2,8 @@
 
 For a PreToolUse call the hook decides an agent-neutral ``Outcome``: no decision, or deny with a reason, plus the
 decision ID to remember and, in Recommend mode, a context line. The order: Curia's own MCP tools pass silently; then
-the mapping (an invalid ``hook-map.toml`` denies); an unmapped call passes without contacting Curia; a mapped call is
-checked against the registry and evaluated by Curia. Curia never approves a call: the best a call gets is no decision.
+the mapping (an invalid ``hook-map.toml`` denies); an unmapped call passes without contacting Curia; a mapped call runs
+under a matching approved decision if there is one, else it is checked against the registry and evaluated by Curia. Curia never approves a call: the best a call gets is no decision.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from .client import CuriaError, ServerClient, state_dir
 
 OWN_TOOL_PREFIXES = ("mcp__curia__", "mcp__plugin_curia_curia__")
 REQUEST_TIMEOUT = 15.0  # seconds per Curia request of the hook (spec §2.3)
+REUSE_LISTING = "/decision/continuations?limit=100"
 
 
 @dataclass(frozen=True)
@@ -87,8 +88,41 @@ def verdict_outcome(answer: dict, mapped: hookmap.Mapped) -> Outcome:
     return Outcome(deny=f"Curia blocked this call: unexpected answer (verdict {verdict!r}, decision {decision_id}).")
 
 
+def _candidates(listing: object, mapped: hookmap.Mapped) -> list[dict]:
+    """Approved, unexecuted decisions for the call's action, target and purpose, newest first."""
+    wanted = (mapped.action, mapped.target, mapped.purpose)
+    items = [
+        item
+        for item in as_dict(listing).get("items") or []
+        if isinstance(item, dict)
+        and item.get("state") == "APPROVED_RECHECK_REQUIRED"
+        and (item.get("action"), item.get("target"), item.get("purpose")) == wanted
+    ]
+    return sorted(items, key=lambda item: str(item.get("created_at") or ""), reverse=True)
+
+
+def reuse(client: ServerClient, mapped: hookmap.Mapped) -> Outcome | None:
+    """Approval reuse (D13, D30): the outcome under an approved decision with the call's exact parameters, or None to
+    evaluate afresh. Continuations carry no parameters, so each candidate's are read from ``/decision/authorize``."""
+    for item in _candidates(client.call("GET", REUSE_LISTING), mapped):
+        decision_id = str(item.get("decision_record_id"))
+        authorization = as_dict(client.call("POST", "/decision/authorize", {"decision_record_id": decision_id}))
+        if (as_dict(authorization.get("action_request")).get("parameters") or {}) != mapped.parameters:
+            continue
+        if authorization.get("execution_allowed") is True:
+            return Outcome(decision_id=decision_id)
+        if authorization.get("status") == "NOT_READY":
+            return Outcome(deny=f"Curia: NOT_READY (decision {decision_id}): {authorization.get('reason')}")
+        # REEVALUATE_REQUIRED (D30) or any other refusal: skip this decision.
+    return None
+
+
 def gate(client: ServerClient, mapped: hookmap.Mapped) -> Outcome:
-    """Evaluate a mapped call: the local registry check, then ``POST /decision/evaluate`` (no actor)."""
+    """Decide a mapped call: approval reuse first, then the local registry check and ``POST /decision/evaluate``
+    (no actor: the server binds it)."""
+    reused = reuse(client, mapped)
+    if reused is not None:
+        return reused
     answer = governance.evaluate(client.call, mapped.action, mapped.target, mapped.purpose, mapped.parameters)
     return verdict_outcome(answer, mapped)
 
