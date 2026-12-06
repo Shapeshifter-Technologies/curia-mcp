@@ -58,7 +58,7 @@ def test_build_produces_sdist_and_wheel_that_uvx_runs(tmp_path: Path) -> None:
         env=env,
     )
     assert done.returncode == 0, done.stderr
-    for word in ("login", "--state-dir"):
+    for word in ("login", "hook", "--state-dir"):
         assert word in done.stdout
 
 

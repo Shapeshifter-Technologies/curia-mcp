@@ -24,7 +24,7 @@ def test_client_login_and_hook_import_without_mcp() -> None:
     """Run with -I -S: no site-packages at all, so the MCP SDK cannot be imported from anywhere."""
     code = (
         "import sys; sys.path.insert(0, sys.argv[1])\n"
-        "import curia_mcp.client, curia_mcp.login\n"
+        "import curia_mcp.client, curia_mcp.login, curia_mcp.hook, curia_mcp.hookmap\n"
         "try:\n    import mcp\nexcept ImportError:\n    pass\nelse:\n    raise SystemExit('mcp is importable')\n"
         "assert 'mcp' not in sys.modules, sorted(m for m in sys.modules if m.startswith('mcp'))\n"
         "print('ok')\n"

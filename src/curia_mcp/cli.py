@@ -1,6 +1,7 @@
 """The ``curia-mcp`` command.
 
 curia-mcp login --server https://<your-curia-host>/client [--state-dir DIR]
+curia-mcp hook check [--state-dir DIR]          validate hook-map.toml
 curia-mcp [--state-dir DIR]                     serve Curia's MCP tools over stdio
 """
 
@@ -13,6 +14,7 @@ from .client import LOGIN
 
 EPILOG = f"""commands:
   {LOGIN} --server URL [--state-dir DIR]   link this install to your Curia user
+  curia-mcp hook check [--state-dir DIR]       validate hook-map.toml
   curia-mcp [--state-dir DIR]                  serve Curia's MCP tools over stdio (the default)
 """
 
@@ -39,6 +41,10 @@ def main(argv: list[str] | None = None) -> int:
         from .login import login
 
         return login(args[1:])
+    if args[:1] == ["hook"]:
+        from .hook import main as hook_main
+
+        return hook_main(args[1:])
     return _serve(args)
 
 

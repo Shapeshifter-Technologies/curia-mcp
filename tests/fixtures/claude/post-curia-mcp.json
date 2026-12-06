@@ -1,0 +1,20 @@
+{
+  "session_id": "11111111-2222-3333-4444-555555555555",
+  "transcript_path": "/home/user/.claude/projects/project/session.jsonl",
+  "cwd": "/home/user/project",
+  "permission_mode": "default",
+  "effort": "medium",
+  "prompt_id": "p-1",
+  "hook_event_name": "PostToolUse",
+  "tool_name": "mcp__curia__list_governed_actions",
+  "tool_input": {},
+  "tool_use_id": "toolu_04",
+  "tool_response": {
+    "stdout": "ok",
+    "stderr": "",
+    "interrupted": false,
+    "isImage": false
+  },
+  "duration_ms": 12,
+  "mcp_server": "curia"
+}

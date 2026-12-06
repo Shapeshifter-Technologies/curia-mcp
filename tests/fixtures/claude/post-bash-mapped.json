@@ -1,0 +1,22 @@
+{
+  "session_id": "11111111-2222-3333-4444-555555555555",
+  "transcript_path": "/home/user/.claude/projects/project/session.jsonl",
+  "cwd": "/home/user/project",
+  "permission_mode": "default",
+  "effort": "medium",
+  "prompt_id": "p-1",
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "kubectl apply -f deploy.yaml -n prod",
+    "description": "Deploy"
+  },
+  "tool_use_id": "toolu_02",
+  "tool_response": {
+    "stdout": "ok",
+    "stderr": "",
+    "interrupted": false,
+    "isImage": false
+  },
+  "duration_ms": 12
+}

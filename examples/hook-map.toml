@@ -1,0 +1,38 @@
+# Example ~/.curia/<state-dir>/hook-map.toml for curia-mcp's hooks (Claude Code and Codex).
+#
+# Curia's registry knows business actions (for example deploy_service), not agent tools (Bash, Edit, apply_patch).
+# This file says which tool calls are which business action. A call that matches no rule is unmapped: it runs with
+# no Curia check and no Curia record. The first matching rule wins. Run `curia-mcp hook check` after every edit: an
+# invalid file makes the hook deny every tool call except Curia's own tools.
+
+version = 1
+
+# Shell calls: both Claude Code and Codex name their shell tool "Bash" and pass the command in tool_input.command.
+[[rule]]
+name = "production deploys"
+tool = "Bash"
+command_regex = "^kubectl apply .* -n prod\\b"   # searched in the command
+action = "deploy_service"                         # a registered Curia action
+target = "prod"
+purpose = "release"
+[rule.parameters]
+command = "{command}"                             # {field} is replaced by tool_input's field
+
+# File edits: Claude Code's Edit and Write (tool_input.file_path) and Codex's apply_patch (the paths the patch names).
+[[rule]]
+name = "pricing config edits"
+tool_regex = "^(Edit|Write|MultiEdit|apply_patch)$"
+path_glob = "config/pricing/*"                    # fnmatch; * also matches /; relative to the session's directory
+action = "change_pricing"
+target = "pricing-config"
+purpose = "pricing_update"
+
+# Another MCP server's tools: Claude Code and Codex both name them mcp__<server>__<tool>.
+[[rule]]
+name = "ad budget changes"
+tool_regex = "^mcp__ads__set_budget$"
+action = "reallocate_media_budget"
+target = "{campaign}"
+purpose = "campaign_performance_optimization"
+[rule.parameters]
+amount = "{amount}"
