@@ -25,8 +25,12 @@ def _serve(argv: list[str]) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     ap.add_argument("--state-dir", help="where login stored config.json (default CURIA_MCP_STATE_DIR or ~/.curia/mcp)")
-    ap.parse_args(argv)
-    raise SystemExit("the MCP server is not available yet")
+    args = ap.parse_args(argv)
+    from .client import state_dir
+    from .server import serve  # the only import of the MCP SDK
+
+    serve(state_dir(args.state_dir))
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
