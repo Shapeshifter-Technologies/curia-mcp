@@ -14,19 +14,9 @@ import pytest
 from curia_mcp.client import write_config
 from tests.agent_fixtures import AGENTS, KINDS, fixture
 from tests.fake_curia import FakeCuria, Reply
-from tests.hook_support import MAP, REASON, answer, closed_port_url, evaluate_with, setup_map, shadow_receipt
+from tests.hook_support import MAP, run_hook, REASON, answer, closed_port_url, evaluate_with, setup_map, shadow_receipt
 
 MAPPED_KINDS = ("bash-mapped", "edit-mapped", "other-mcp")
-
-
-def run_hook(agent: str, state: Path, stdin: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, "-m", "curia_mcp.cli", "hook", agent, "--state-dir", str(state)],
-        input=stdin,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
 
 
 def deny_reason(agent: str, stdout: str) -> str:

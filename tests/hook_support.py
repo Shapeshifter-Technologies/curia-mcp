@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import socket
+import subprocess
+import sys
 from pathlib import Path
 
 from tests.fake_curia import FakeCuria, Reply
@@ -78,3 +80,14 @@ def closed_port_url() -> str:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     return f"http://127.0.0.1:{port}/client"
+
+
+def run_hook(agent: str, state: Path, stdin: str) -> subprocess.CompletedProcess[str]:
+    """``curia-mcp hook <agent>`` as a subprocess with ``stdin``."""
+    return subprocess.run(
+        [sys.executable, "-m", "curia_mcp.cli", "hook", agent, "--state-dir", str(state)],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
