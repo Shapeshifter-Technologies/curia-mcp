@@ -1,0 +1,19 @@
+{
+  "name": "curia",
+  "version": "0.1.0",
+  "description": "Curia's MCP server and the PreToolUse/PostToolUse hooks that gate mapped tool calls through Curia",
+  "author": {
+    "name": "Shapeshifter Technologies"
+  },
+  "homepage": "https://github.com/Shapeshifter-Technologies/curia-mcp",
+  "repository": "https://github.com/Shapeshifter-Technologies/curia-mcp",
+  "license": "MIT",
+  "mcpServers": "./.mcp.json",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "Curia",
+    "shortDescription": "Gate mapped tool calls through Curia",
+    "developerName": "Shapeshifter Technologies",
+    "category": "Productivity"
+  }
+}
