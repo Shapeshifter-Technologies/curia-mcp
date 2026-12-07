@@ -280,3 +280,25 @@ def test_codex_guide_names_no_private_paths() -> None:
     assert (
         "Curia-TLD" not in CODEX_GUIDE and not _PRIVATE_HOME.search(CODEX_GUIDE) and "CONNECT_CODEX" not in CODEX_GUIDE
     )
+
+
+# --- The README: architecture, why the mapping exists, and links to both guides ----------------------------------
+
+README = (ROOT / "README.md").read_text()
+
+
+def test_readme_links_both_guides_and_their_uninstall_sections() -> None:
+    for guide in ("docs/claude-code.md", "docs/codex.md"):
+        assert f"]({guide})" in README and f"]({guide}#uninstall)" in README
+        assert (ROOT / guide).is_file() and "\n## Uninstall\n" in (ROOT / guide).read_text()
+    assert "uvx curia-mcp@0.1.0" in README
+
+
+def test_readme_explains_the_flow_and_the_mapping() -> None:
+    assert README.count("```mermaid") == 2  # the architecture of both setups, and one tool call's flow
+    assert "### Architecture" in README
+    assert "hook claude" in README and "hook codex" in README and "codex mcp add curia" in README
+    assert "Codex fails open on hook errors" in README and '`onFailure: "block"`' in README
+    for words in ("## How it works", "## Why a mapping file is needed", "`MAPPING_REQUIRED`", "hook-map.toml"):
+        assert words in README
+    assert "Curia-TLD" not in README and not _PRIVATE_HOME.search(README)
