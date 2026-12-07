@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "curia": {
+      "command": "uvx",
+      "args": ["curia-mcp@0.1.0", "--state-dir", "${user_config.state_dir}"]
+    }
+  }
+}

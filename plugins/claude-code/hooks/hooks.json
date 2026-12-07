@@ -1,0 +1,31 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx",
+            "args": ["curia-mcp@0.1.0", "hook", "claude", "--state-dir", "${user_config.state_dir}"],
+            "timeout": 60,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx",
+            "args": ["curia-mcp@0.1.0", "hook", "claude", "--state-dir", "${user_config.state_dir}"],
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

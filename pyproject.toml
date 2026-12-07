@@ -24,7 +24,8 @@ dependencies = ["mcp>=2.0.0,<3"]
 [project.urls]
 Repository = "https://github.com/Shapeshifter-Technologies/curia-mcp"
 
-# The `curia-mcp` console script is added with its entry point by the stories that implement it (AH3/AH4).
+[project.scripts]
+curia-mcp = "curia_mcp.cli:main"
 
 [dependency-groups]
 # Tests and repository tooling (make test, lint, static-analysis, format, dependency-audit, quality-crap; AGENTS.md).

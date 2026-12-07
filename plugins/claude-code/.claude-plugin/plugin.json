@@ -1,0 +1,19 @@
+{
+  "name": "curia",
+  "version": "0.1.0",
+  "description": "Curia's MCP server and the PreToolUse/PostToolUse hooks that gate mapped tool calls through Curia",
+  "author": {
+    "name": "Shapeshifter Technologies"
+  },
+  "homepage": "https://github.com/Shapeshifter-Technologies/curia-mcp",
+  "repository": "https://github.com/Shapeshifter-Technologies/curia-mcp",
+  "license": "MIT",
+  "userConfig": {
+    "state_dir": {
+      "type": "directory",
+      "title": "Curia state directory",
+      "description": "Where curia-mcp keeps the link to one Curia server and hook-map.toml (one directory per server)",
+      "default": "~/.curia/mcp"
+    }
+  }
+}

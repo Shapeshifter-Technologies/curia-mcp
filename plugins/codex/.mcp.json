@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "curia": {
+      "command": "uvx",
+      "args": ["curia-mcp@0.1.0"]
+    }
+  }
+}

@@ -12,7 +12,9 @@ private hostnames or paths, or content from private repositories.
 - `tests/`: the package's tests (pytest).
 - `tools/`: repository tooling, not shipped: `tools/artifacts.py` (external artifact run directories) and
   `tools/crap/` (the CRAP collector), with their tests in `tools/tests/`.
-- `.github/workflows/ci.yml`: CI. A release workflow is not part of the tooling setup; it is added by its own story.
+- `.github/workflows/ci.yml`: CI. `.github/workflows/release.yml`: publishes to PyPI with trusted publishing, only for a
+  pushed `v*` tag that equals the `pyproject.toml` version, after `make test` passes (story AH5). Never trigger it
+  without the user's authorization.
 
 ## Development process
 
