@@ -134,8 +134,11 @@ def test_uninstall_gives_the_commands_and_what_each_removes() -> None:
     assert "Deleting the state directory removes" in text
 
 
+_PRIVATE_HOME = re.compile(r"/Users/(?!<you>)")
+
+
 def test_guide_names_no_private_paths() -> None:
-    assert "Curia-TLD" not in GUIDE and "/Users/ijonas" not in GUIDE
+    assert "Curia-TLD" not in GUIDE and not _PRIVATE_HOME.search(GUIDE)
 
 
 # --- AH14: the Codex guide -----------------------------------------------------------------------------------------
@@ -274,4 +277,6 @@ def test_codex_uninstall_covers_both_paths() -> None:
 
 
 def test_codex_guide_names_no_private_paths() -> None:
-    assert "Curia-TLD" not in CODEX_GUIDE and "/Users/ijonas" not in CODEX_GUIDE and "CONNECT_CODEX" not in CODEX_GUIDE
+    assert (
+        "Curia-TLD" not in CODEX_GUIDE and not _PRIVATE_HOME.search(CODEX_GUIDE) and "CONNECT_CODEX" not in CODEX_GUIDE
+    )
